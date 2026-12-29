@@ -1,39 +1,23 @@
-import os
-
 from crewai import LLM
-from crewai.project import llm
 
-def get_llm(api_key: str, provider: str):
-    """
-    Instantiates Cloud providers if keys exist, otherwise defaults cleanly to Ollama.
-    """
-    if provider == "openai" and api_key:
-        return LLM(
-            model="openai/gpt-4o-mini",
-            api_key= api_key
-        )
-        
-    elif provider == "anthropic" and api_key:
-        return LLM(
-            model="anthropic/claude-3-5-haiku-latest",
-            api_key=api_key
-        )
-        
-    elif provider == "groq" and api_key:
-        return LLM(
-            model="groq/llama-3.1-8b-instant",
-            api_key=api_key
-        )
-        
-    else:
-        # Captures your custom 'MODEL' env var
-        local_model_name = os.getenv("MODEL")
-        
-        print(f"[LOCAL RUN] Defaulting to local Ollama framework with model: {local_model_name}")
-        
-        # CrewAI routes local models using the 'ollama/model_name' string syntax
-        return LLM(
-            model=f"{os.getenv('PROVIDER')}/{local_model_name}",
-            base_url=os.getenv("API_BASE") # Points directly to your local machine port
-        )
+def get_llm(
+    api_key: str,
+    provider: str,
+    model: str | None = None,
+    **llm_options: object,
+) -> LLM:
+    """Instantiate an LLM from a provider, exact model identifier, and API key."""
+    normalized_provider = provider.strip()
+    if not normalized_provider:
+        raise ValueError("provider is required")
+    if not api_key:
+        raise ValueError("api_key is required")
+    if not model or not model.strip():
+        raise ValueError(f"model is required for {normalized_provider}")
+
+    return LLM(
+        model=model.strip(),
+        api_key=api_key,
+        **llm_options,
+    )
         

@@ -25,13 +25,24 @@ class UnityRepoReader():
     # Initialize your pure Python helper
     path_resolver = SmartReportPathResolver()
 
-    def __init__(self, project_name: str, api_key: str, provider: str):
+    def __init__(
+        self,
+        project_name: str,
+        api_key: str,
+        provider: str,
+        model: str | None = None,
+    ):
         self.project_name = project_name
         self.api_key = api_key
         self.provider = provider
+        self.model = model
 
     def get_llm(self):
-        return get_llm(api_key=self.api_key, provider=self.provider)
+        return get_llm(
+            api_key=self.api_key,
+            provider=self.provider,
+            model=self.model,
+        )
 
     # Learn more about YAML configuration files here:
     # Agents: https://docs.crewai.com/concepts/agents#yaml-configuration-recommended

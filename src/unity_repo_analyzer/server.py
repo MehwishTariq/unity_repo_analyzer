@@ -12,14 +12,14 @@ from unity_repo_analyzer.crawler import Crawler
 
 app = FastAPI(
     title="Multi-LLM Unity Codebase Auditor Engine",
-    description="Analyze codebase architectures using OpenAI, Anthropic, or Groq API tokens."
+    description="Analyze codebase architectures using user-supplied provider API keys."
 )
 
 class AuditRequest(BaseModel):
     github_url: HttpUrl
     project_name: str
-    # PROVIDER SELECTOR: Choose which engine to execute
-    provider: str = "groq" # Options: "groq", "openai", "anthropic"
+    provider: str = "groq or anthropic or google or openai or openrouter"
+    model: Optional[str] = None
 
 @app.get("/")
 def read_root():
@@ -28,8 +28,7 @@ def read_root():
 @app.post("/api/v1/audit")
 def trigger_repository_audit(
     payload: AuditRequest, 
-    # Provide flexible header inputs for any API key type matching their preference
-    X_API_Key: Optional[str] = Header(None, description="Your personal OpenAI, Anthropic, or Groq API token")
+    X_API_Key: Optional[str] = Header(None, description="Your selected provider API key")
 ):
     """
     Accepts repository data, identifies selected LLM provider,
@@ -43,7 +42,7 @@ def trigger_repository_audit(
 
     # Sanitize the input choice
     selected_provider = payload.provider.lower().strip()
-    valid_providers = ["groq", "openai", "anthropic"]
+    valid_providers = ["groq", "openai", "anthropic", "openrouter", "google"]
     if selected_provider not in valid_providers:
         raise HTTPException(status_code=400, detail=f"Unsupported provider. Choose from: {valid_providers}")
 
@@ -53,13 +52,15 @@ def trigger_repository_audit(
             github_url=str(payload.github_url),
             project_name=payload.project_name,
             client_api_key=X_API_Key,
-            provider=selected_provider 
+            provider=selected_provider,
+            model=payload.model,
         )
         
         return {
             "status": "success",
             "project_name": payload.project_name,
             "provider_used": selected_provider,
+            "model_used": payload.model,
             "scope_analyzed": ".../Assets/Scripts (All subdirectories)",
             "performance_mode": "Sparse checkout enabled (skipped assets/scenes/textures)",
             "report": report_markdown_content

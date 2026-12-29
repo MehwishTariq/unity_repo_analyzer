@@ -46,18 +46,29 @@ class Crawler:
         
 
     @staticmethod
-    def analyze_public_repo(github_url: str, project_name: str, client_api_key: str, provider: str) -> str:
+    def analyze_public_repo(
+        github_url: str,
+        project_name: str,
+        client_api_key: str,
+        provider: str,
+        model: str | None = None,
+    ) -> str:
         clean_url = Crawler.sanitize_github_url(github_url)
 
         try:
             tmp_dir = Crawler.sparse_checkout(clean_url)
-            Crawler.write_token_analysis(clean_url, project_name, provider)
+            Crawler.write_token_analysis(clean_url, project_name, provider, model)
 
             inputs = {'repo': tmp_dir}
 
             print(f"[CREW] Initializing multi-agent setup utilizing provider: {provider}")
             # PASS THE ENGINE CONFIG: We pass both parameters down to our updated crew class
-            crew_instance = UnityRepoReader(project_name=project_name, api_key=client_api_key, provider=provider)#type: ignore 
+            crew_instance = UnityRepoReader(
+                project_name=project_name,
+                api_key=client_api_key,
+                provider=provider,
+                model=model,
+            )#type: ignore 
 
             crew_output = crew_instance.crew().kickoff(inputs=inputs)
             return str(crew_output)
@@ -71,9 +82,14 @@ class Crawler:
                 print("[CLEANUP] Directory fully purged.")
 
     @staticmethod
-    def write_token_analysis(github_url: str, project_name: str, provider: str) -> None:
+    def write_token_analysis(
+        github_url: str,
+        project_name: str,
+        provider: str,
+        model: str | None = None,
+    ) -> None:
         """Writes a sidecar token report without changing analyzer behavior."""
-        model = Crawler.model_for_provider(provider)
+        model = Crawler.model_for_provider(provider, model)
         clean_project_name = project_name.strip().replace(" ", "_").lower()
         output_path = os.path.normpath(
             os.path.join(os.getcwd(), "Reports", clean_project_name, "token_analyzer.txt")
@@ -86,17 +102,11 @@ class Crawler:
             print(f"[TOKEN ANALYSIS WARN] Sidecar benchmark failed: {error}")
 
     @staticmethod
-    def model_for_provider(provider: str) -> str:
+    def model_for_provider(provider: str, model: str | None = None) -> str:
         provider = provider.strip().lower()
-        if provider == "openai":
-            return "openai/gpt-4o-mini"
-        if provider == "anthropic":
-            return "anthropic/claude-3-5-haiku-latest"
-        if provider == "groq":
-            return "groq/llama-3.1-8b-instant"
-        local_model = os.getenv("MODEL")
-        local_provider = os.getenv("PROVIDER", provider)
-        return f"{local_provider}/{local_model}" if local_model else "groq/llama-3.1-8b-instant"
+        if model:
+            return model
+        raise ValueError(f"model is required for {provider}")
                 
     @staticmethod
     def sparse_checkout(clean_url: str) -> str:
