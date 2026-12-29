@@ -4,6 +4,10 @@ import tempfile
 from urllib.parse import urlparse
 from git import Repo
 from unity_repo_analyzer.crew import UnityRepoReader
+from unity_repo_analyzer.benchmarks.sparse_checkout_token_benchmark import (
+    analyze_source,
+    write_single_repository_report,
+)
 
 class Crawler:
     """Handles ephemeral sandboxing for remote target projects."""
@@ -47,6 +51,7 @@ class Crawler:
 
         try:
             tmp_dir = Crawler.sparse_checkout(clean_url)
+            Crawler.write_token_analysis(clean_url, project_name, provider)
 
             inputs = {'repo': tmp_dir}
 
@@ -64,6 +69,34 @@ class Crawler:
                 print(f"[CLEANUP] Safely purging directory: {tmp_dir}")
                 shutil.rmtree(tmp_dir, onexc=Crawler.remove_readonly)
                 print("[CLEANUP] Directory fully purged.")
+
+    @staticmethod
+    def write_token_analysis(github_url: str, project_name: str, provider: str) -> None:
+        """Writes a sidecar token report without changing analyzer behavior."""
+        model = Crawler.model_for_provider(provider)
+        clean_project_name = project_name.strip().replace(" ", "_").lower()
+        output_path = os.path.normpath(
+            os.path.join(os.getcwd(), "Reports", clean_project_name, "token_analyzer.txt")
+        )
+        try:
+            result = analyze_source(github_url, model=model, keep_clones=False)
+            write_single_repository_report(result, os.path.normpath(output_path))
+            print(f"[TOKEN ANALYSIS] Wrote {output_path}")
+        except Exception as error:
+            print(f"[TOKEN ANALYSIS WARN] Sidecar benchmark failed: {error}")
+
+    @staticmethod
+    def model_for_provider(provider: str) -> str:
+        provider = provider.strip().lower()
+        if provider == "openai":
+            return "openai/gpt-4o-mini"
+        if provider == "anthropic":
+            return "anthropic/claude-3-5-haiku-latest"
+        if provider == "groq":
+            return "groq/llama-3.1-8b-instant"
+        local_model = os.getenv("MODEL")
+        local_provider = os.getenv("PROVIDER", provider)
+        return f"{local_provider}/{local_model}" if local_model else "groq/llama-3.1-8b-instant"
                 
     @staticmethod
     def sparse_checkout(clean_url: str) -> str:
